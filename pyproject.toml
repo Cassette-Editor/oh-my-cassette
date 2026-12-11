@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "oh-my-cassette"
-version = "0.7.5"
+version = "0.8.0"
 description = "Retired relay for the Cassette video editor; its MCP tools now come from the Cassette desktop app."
 readme = "README.md"
 license = "MIT"
