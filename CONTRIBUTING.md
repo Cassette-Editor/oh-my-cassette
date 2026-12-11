@@ -1,10 +1,9 @@
 # Contributing to Oh My Cassette
 
-Thanks for helping. This repository is a single Python package (`src/oh_my_cassette`) that every host
-runs the same way, plus one skill that is copied to two places. The package is a generic bridge to
-the Cassette MCP service: it never names a backend tool, and everything the two sides agree on is in
-`src/oh_my_cassette/contract.py`. Changes must keep that contract intact, or change `contract.py`,
-`tests/reference_remote.py` and the Cassette MCP service together.
+Thanks for helping. This repository is a plugin: host manifests that register the Cassette desktop
+app's own `cassette-mcp` command, and one skill that is copied to two places. The tools are Cassette's and live
+in the app, so the skill names none of them. A small Python package (`src/oh_my_cassette`) stays on
+PyPI only for hosts still configured with the retired `uvx oh-my-cassette`; it keeps no sign-in.
 
 ## Conventional commits
 
@@ -26,57 +25,44 @@ repository.
 ## Development setup
 
 ```bash
-uv sync --group dev          # creates .venv with the package, pytest, ruff, starlette, uvicorn
-uv run pytest -q -rs         # reference service on loopback, no network
+uv sync --group dev          # creates .venv with the package, pytest and ruff
+uv run pytest -q -rs
 uv run ruff check .
 uv run ruff format .
 ```
 
-`ffmpeg`/`ffprobe` must be on PATH for `tests/test_prepare.py`, which runs the real ffmpeg; without
-them that module is skipped.
-
-Run the server from the checkout inside a host while you work:
+Try the plugin from the checkout in Claude Code (it needs the Cassette app 0.4.0 or later on this
+computer, opened once, with `~/.local/bin` on your `PATH`).
+The marketplace on `main` installs the release tag from GitHub, so point a copy of it at the checkout:
 
 ```bash
-claude mcp add cassette-dev -e OH_MY_CASSETTE_LOG=DEBUG -- uv run --directory "$PWD" oh-my-cassette
+copy="$(mktemp -d)/oh-my-cassette" && cp -R . "$copy"
+jq '.plugins[0].source = "./"' .claude-plugin/marketplace.json > "$copy/.claude-plugin/marketplace.json"
+claude plugin marketplace add "$copy" && claude plugin install oh-my-cassette@cassette-editor
 ```
 
 ## Tests
 
-- `tests/reference_remote.py` is an executable reference service for the contract (token, `prepare`,
-  the upload handshake, downloads, bounded waits). The bridge tests drive the real bridge against it
-  through a real MCP client; `tests/test_conformance.py` runs `oh-my-cassette check` against it and
-  against broken variants.
-- `tests/test_prepare.py` transcodes generated samples with the real ffmpeg and checks every rendition
-  with ffprobe; `tests/test_local_jobs.py` covers the `preparing` status and attaching to running work.
-- `tests/test_manifests.py` pins the version and the `uvx oh-my-cassette==X.Y.Z` pins across every
-  manifest, checks the host timeouts and environment, and checks that both skill copies are identical,
-  name no backend tool and cover every `bridge.*` error code.
-- The live test is for maintainers: it runs against a Cassette MCP service and an invited account
-  (production by default, or a local Cassette stack through `CASSETTE_MCP_URL`), and is skipped by
-  default because it imports media and exports, which renders through the service's provider:
+- `tests/test_launcher.py` checks that the retired entry point finds `cassette-mcp` on the `PATH`, as
+  the app links it, and says how to get it when it is missing.
+- `tests/test_manifests.py` checks that every host manifest runs `cassette-mcp` by name with nothing in
+  between, the host timeouts and environment, the version fields and tags, and that both skill copies are identical and name no
+  Cassette tool.
+- `tests/test_stdio_launch.py` starts the retired PyPI entry point the way hosts do and checks its
+  status tool, and that its retired commands touch no saved sign-in.
 
-  ```bash
-  uvx oh-my-cassette login                     # once, or set CASSETTE_AUTH_TOKEN
-  RUN_CASSETTE_LIVE=1 uv run pytest tests/live -q -rs
-  ```
+CI runs lint and the suite across Linux (Python 3.11, 3.13 and 3.14), macOS and Windows, builds the wheel
+and starts it once with `uvx`; the `ci-ok` job sums them up. Keep it credential-free and deterministic.
 
-CI runs lint and the suite across Linux (Python 3.11, 3.13 and 3.14), macOS and Windows, builds the wheel and starts it
-once with `uvx`; the `ci-ok` job sums them up. It installs no ffmpeg from apt mirrors (which stalled runs),
-so `tests/test_prepare.py` runs wherever ffmpeg is already present: run the whole suite with ffmpeg before a release. Keep it credential-free and
-deterministic.
+## Changing how hosts start the tools
 
-## Changing the contract
-
-1. Change `src/oh_my_cassette/contract.py` and the Cassette MCP service together; v1 only grows by
-   additions.
-2. Teach `tests/reference_remote.py` the change and test it through the bridge.
-3. Add a conformance check, with a broken variant, when a service could get it wrong.
-4. A new `bridge.*` error code goes into both skill copies' error table
-   (`skills/cassette-video-edit/SKILL.md` and `.agents/skills/cassette-video-edit/SKILL.md`).
-5. Update `README.md` and `README.zh-cn.md` together.
+`.mcp.json`, `.codex-plugin/plugin.json` and `opencode.json` each run the command `cassette-mcp`, which
+the app links into `~/.local/bin` wherever it is installed; change all three together (the tests
+compare them). Keep the host starting it directly: no shell, wrapper or interpreter in between, so that
+the launcher's parent stays the host, the program Cassette asks about. Update `README.md` and `README.zh-cn.md`
+together, and both skill copies (`skills/cassette-video-edit/SKILL.md` and
+`.agents/skills/cassette-video-edit/SKILL.md`).
 
 ## What not to commit
 
-`.venv`, `cassette-exports/`, real tokens or passwords, media beyond the tiny fixtures in
-`tests/fixtures/`, and service URLs that are not the local defaults.
+`.venv`, real tokens or passwords, and media.
