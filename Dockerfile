@@ -1,6 +1,6 @@
 # Build used by Glama (glama.ai) to inspect the server in its sandbox. Hosts do not use this
 # image: the plugin runs the Cassette desktop app's own `cassette-mcp` command.
-FROM python:3.13-slim@sha256:cf50a4f6ac4f026458b08d5222023d700ac806410dff5e9ca8728fa44f2b850f
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 WORKDIR /app
 COPY . .
