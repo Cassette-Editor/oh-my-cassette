@@ -3,7 +3,7 @@
   "name": "io.github.Cassette-Editor/oh-my-cassette",
   "title": "Oh My Cassette",
   "description": "Connects Claude Code, Codex and OpenCode to the MCP tools of the Cassette desktop video editor",
-  "version": "0.7.5",
+  "version": "0.8.0",
   "websiteUrl": "https://github.com/Cassette-Editor/oh-my-cassette",
   "icons": [
     {

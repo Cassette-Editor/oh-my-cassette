@@ -1,6 +1,6 @@
 {
   "name": "oh-my-cassette",
-  "version": "0.7.5",
+  "version": "0.8.0",
   "description": "Edit video with the Cassette desktop app from Claude Code: open or create a project, import local media, send editing turns, undo them, export.",
   "author": {
     "name": "Oh My Cassette contributors",
