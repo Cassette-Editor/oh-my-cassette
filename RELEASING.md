@@ -1,8 +1,9 @@
 # Releasing Oh My Cassette
 
-Releases are automated with [Release Please](https://github.com/googleapis/release-please) and
-published to PyPI with trusted publishing. Nothing is uploaded by hand, and nothing publishes
-without a maintainer's approval.
+Releases are automated with [Release Please](https://github.com/googleapis/release-please). A
+release is a tag the plugin marketplaces install from, plus the retired `oh-my-cassette` package on
+PyPI (published with trusted publishing) and the MCP registry entry. Nothing is uploaded by hand, and
+nothing publishes without a maintainer's approval.
 
 ## What a release changes
 
@@ -16,8 +17,8 @@ The standing release PR (`release-type: python`) bumps, in one commit:
 Release Please cannot rewrite strings inside other text, so `release-please.yml` then runs a sed on
 the release PR branch and pushes a `chore: pin host manifests and docs to X.Y.Z` commit that moves:
 
-- the `oh-my-cassette==X.Y.Z` pins in `.mcp.json`, `.codex-plugin/plugin.json`, `opencode.json`, both
-  READMEs, `llms.txt`, `llms-install.md`, `SUPPORT.md`, `SECURITY.md` and `docs/`;
+- the `oh-my-cassette==X.Y.Z` pins in both READMEs, `llms.txt`, `llms-install.md`, `SUPPORT.md`,
+  `SECURITY.md` and `docs/`;
 - the `"ref": "vX.Y.Z"` of both plugin marketplaces (`.claude-plugin/marketplace.json`,
   `.agents/plugins/marketplace.json`), and the skill download URLs in both READMEs, to the tag the
   release will create.
@@ -28,22 +29,23 @@ dispatches `ci.yml` on the release PR branch. That run produces the `ci-ok` chec
 
 Merging the release PR creates the `vX.Y.Z` tag and the GitHub Release. `release-please.yml` then:
 
-1. checks out the tag and verifies that it pins its own version and that both marketplaces name it;
+1. checks out the tag and verifies that both marketplaces name it;
 2. dispatches `publish-pypi.yml` on the tag. The run waits in the `pypi` environment for a
    maintainer's approval (**Actions → the run → Review deployments**); after it, `uv build`, a check
    that the tag equals the package version, publishing the wheel and sdist with OIDC (no API token),
    and once PyPI serves the version, publishing `server.json` to the MCP registry
-   (`mcp-publisher login github-oidc`, the binary checked against its release checksum; ownership is
-   proven by the `mcp-name: io.github.Cassette-Editor/oh-my-cassette` marker in the README that PyPI
-   shows).
+   (`mcp-publisher login github-oidc`, the binary checked against its release checksum). The entry
+   names no package: it describes the plugin and links the repository, since the tools come from
+   the Cassette desktop app.
 
 ## Update channels
 
-| Channel | Runtime comes from | Manifests come from |
+| Channel | Tools come from | Manifests and skill come from |
 | --- | --- | --- |
-| Claude Code plugin, Codex plugin | PyPI (`uvx oh-my-cassette==X.Y.Z`, pinned in the manifests) | the `vX.Y.Z` tag the marketplace entries on `main` name |
-| OpenCode, Hermes, any MCP host | PyPI, the pin the user wrote in their config | — |
-| MCP registry | PyPI | `server.json` on the tag |
+| Claude Code plugin, Codex plugin | the Cassette app, through its `cassette-mcp` command | the `vX.Y.Z` tag the marketplace entries on `main` name |
+| OpenCode, Hermes, any MCP host | the Cassette app, through the `cassette-mcp` command in the user's config | the skill URL the README pins to the tag |
+| Hosts still on `uvx oh-my-cassette` | nowhere: PyPI's latest serves a status tool that says where they moved | — |
+| MCP registry | — | `server.json` on the tag |
 
 Tags cannot be moved or deleted (a ruleset on `refs/tags/v*`), so what a plugin install fetches is
 exactly what was reviewed and released.
@@ -74,11 +76,9 @@ environment.
    uv build && uvx --from dist/*.whl oh-my-cassette --version
    ```
 
-2. Run the live test against the Cassette service with an invited account (maintainers):
-
-   ```bash
-   RUN_CASSETTE_LIVE=1 uv run pytest tests/live -q -rs
-   ```
+2. With the Cassette app 0.4.0 or later installed, opened once and signed in, install the plugin from the checkout
+   (the local flow in [CONTRIBUTING.md](CONTRIBUTING.md)), allow Claude Code in Cassette's question, and run one turn: open a
+   project, import a file by absolute path, show the result's link, export.
 
 3. Validate the plugin manifests:
 

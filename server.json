@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Cassette-Editor/oh-my-cassette",
   "title": "Oh My Cassette",
-  "description": "Video editing through the Cassette agent: import media, edit by chat turn, read the timeline, export",
+  "description": "Connects Claude Code, Codex and OpenCode to the MCP tools of the Cassette desktop video editor",
   "version": "0.7.5",
   "websiteUrl": "https://github.com/Cassette-Editor/oh-my-cassette",
   "icons": [
@@ -18,48 +18,5 @@
     "url": "https://github.com/Cassette-Editor/oh-my-cassette",
     "source": "github",
     "id": "1265161922"
-  },
-  "packages": [
-    {
-      "registryType": "pypi",
-      "identifier": "oh-my-cassette",
-      "version": "0.7.5",
-      "transport": {
-        "type": "stdio"
-      },
-      "environmentVariables": [
-        {
-          "name": "CASSETTE_MCP_URL",
-          "description": "Optional explicit target override; normally use the target saved by oh-my-cassette login.",
-          "isRequired": false
-        },
-        {
-          "name": "CASSETTE_AUTH_TOKEN",
-          "description": "Advanced compatibility override. Normally use oh-my-cassette login and the operating-system keyring.",
-          "isRequired": false,
-          "isSecret": true
-        },
-        {
-          "name": "CASSETTE_WORKSPACE",
-          "description": "Project workspace directory local media may come from (default: the host's working directory).",
-          "isRequired": false
-        },
-        {
-          "name": "CASSETTE_ALLOWED_ROOTS",
-          "description": "Extra directories local media may come from, separated by os.pathsep.",
-          "isRequired": false
-        },
-        {
-          "name": "CASSETTE_FFMPEG",
-          "description": "Path to ffmpeg, used to prepare local video before upload (default: from PATH)",
-          "isRequired": false
-        },
-        {
-          "name": "CASSETTE_FFPROBE",
-          "description": "Path to ffprobe, used to inspect local media before upload (default: from PATH)",
-          "isRequired": false
-        }
-      ]
-    }
-  ]
+  }
 }

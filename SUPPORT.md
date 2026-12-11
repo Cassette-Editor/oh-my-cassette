@@ -2,13 +2,12 @@
 
 ## What this repository is
 
-Oh My Cassette is the **client**: a local MCP server (PyPI `oh-my-cassette`) plus a skill. It
-imports your media, relays your editing requests to the Cassette agent one turn at a time, reads the
-timeline back, and downloads exports.
+Oh My Cassette is the **plugin**: host manifests that register the Cassette desktop app's
+`cassette-mcp` command with your agent, plus a skill. It has no program of its own between your agent and Cassette.
 
-The **editing engine is the Cassette backend** ([Cassette](https://trycassette.online)). It runs the
-agent that watches your footage, edits the timeline and renders. It is a separate service and is not
-in this repository.
+The **tools and the editing engine are Cassette's**. The [Cassette desktop app](https://trycassette.online/download)
+serves the tools on your computer, and the Cassette agent behind it watches your footage, edits the timeline
+and renders. Neither is in this repository.
 
 That split decides where a given problem can be solved, so it is worth knowing before you file.
 
@@ -16,9 +15,10 @@ That split decides where a given problem can be solved, so it is worth knowing b
 
 | Your situation | Where to go |
 |---|---|
-| Install fails, a host won't connect, an MCP tool errors, a file won't import, an export won't download | [Open a plugin bug](https://github.com/Cassette-Editor/oh-my-cassette/issues/new?template=bug.yml) |
-| The plugin should do something it doesn't — a tool, a host, better ergonomics | [Open a feature request](https://github.com/Cassette-Editor/oh-my-cassette/issues/new?template=feature.yml) |
+| The plugin won't install, the `cassette` server won't start, the skill misleads the agent | [Open a plugin bug](https://github.com/Cassette-Editor/oh-my-cassette/issues/new?template=bug.yml) |
+| The plugin should do something it doesn't — a host, better guidance | [Open a feature request](https://github.com/Cassette-Editor/oh-my-cassette/issues/new?template=feature.yml) |
 | Docs are wrong, missing, or confusing | [Open a docs issue](https://github.com/Cassette-Editor/oh-my-cassette/issues/new?template=docs.yml) — or send a PR |
+| A tool errors, a file won't import, an export fails, Cassette's question about a program | The Cassette app; ask in [Discussions](https://github.com/Cassette-Editor/oh-my-cassette/discussions) if unsure |
 | The edit came back bad — wrong shots, odd pacing, the agent misread the request | [Discussions](https://github.com/Cassette-Editor/oh-my-cassette/discussions) |
 | Cassette account, access, or billing | [Cassette](https://trycassette.online) |
 | A question, an idea, or a cut you want to show off | [Discussions](https://github.com/Cassette-Editor/oh-my-cassette/discussions) or [Discord](https://discord.gg/qd9NY4k8d7) |
@@ -31,22 +31,11 @@ would rather route it than have you not report it.
 
 Include these, none of which contain credentials:
 
-```bash
-uvx oh-my-cassette==0.7.5 --version
-```
-
+- the version of the Cassette app (About Cassette) and of the plugin, and whether it runs on a Mac or Linux;
 - the host (Claude Code, Codex, OpenCode, Hermes) and its version;
-- the tool call and the full JSON result it returned (on failure, its `error.code`);
-- if the server itself misbehaves, its stderr with `OH_MY_CASSETTE_LOG=DEBUG` set in the host's
-  server environment.
+- what the host says about the `cassette` server (`claude mcp list`, `/mcp`, or the host's log), and
+  for a server that does not start, the line it printed on stderr and what `command -v cassette-mcp` prints;
+- the tool call and the full JSON result it returned (on failure, its error code).
 
-Error codes starting with `bridge.` come from this plugin and are explained in the skill's error table
-([skills/cassette-video-edit/SKILL.md](./skills/cassette-video-edit/SKILL.md)); any other code comes
-from the Cassette service.
-
-## Why the backend is separate
-
-The editing service is a separate product. This plugin exists so the workflow is usable — and
-inspectable — from real agents today. Everything on the client side is MIT licensed and open to
-contribution; questions about the service's own roadmap or availability are best asked in
-Discussions, where we can answer them directly.
+The skill ([skills/cassette-video-edit/SKILL.md](./skills/cassette-video-edit/SKILL.md)) lists the
+connection problems an agent can meet and what each means.

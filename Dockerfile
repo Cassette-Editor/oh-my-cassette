@@ -1,10 +1,6 @@
-# Build used by Glama (glama.ai) to inspect the server in its sandbox. Hosts do not
-# use this image: they run `uvx oh-my-cassette==X.Y.Z` directly.
+# Build used by Glama (glama.ai) to inspect the server in its sandbox. Hosts do not use this
+# image: the plugin runs the Cassette desktop app's own `cassette-mcp` command.
 FROM python:3.13-slim@sha256:cf50a4f6ac4f026458b08d5222023d700ac806410dff5e9ca8728fa44f2b850f
-
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY . .
@@ -13,6 +9,6 @@ RUN pip install --no-cache-dir . \
 
 USER cassette
 
-# The bridge starts without a reachable service and lists cassette_bridge_status,
-# which reports why it is not connected. ffmpeg prepares local video before upload.
+# The retired PyPI entry point: it lists cassette_bridge_status, which says that Cassette's
+# tools now come from the Cassette desktop app and how to connect to them.
 CMD ["oh-my-cassette"]

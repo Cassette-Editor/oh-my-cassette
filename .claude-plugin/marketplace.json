@@ -1,6 +1,6 @@
 {
   "name": "cassette-editor",
-  "description": "Video editing through the Cassette agent for Claude Code, Codex, OpenCode and Hermes.",
+  "description": "Video editing with the Cassette desktop app's agent from Claude Code, Codex and OpenCode.",
   "owner": {
     "name": "Oh My Cassette contributors",
     "url": "https://github.com/Cassette-Editor/oh-my-cassette"
@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "oh-my-cassette",
-      "description": "Import local media, drive the Cassette editing agent turn by turn, read the timeline, export.",
+      "description": "Connects the Cassette desktop app's tools: open projects, import local media, drive the editing agent turn by turn, export.",
       "source": {
         "source": "github",
         "repo": "Cassette-Editor/oh-my-cassette",

@@ -4,8 +4,7 @@
     "cassette": {
       "type": "local",
       "command": [
-        "uvx",
-        "oh-my-cassette==0.7.5"
+        "cassette-mcp"
       ],
       "timeout": 600000,
       "enabled": true

@@ -26,15 +26,15 @@ Paste the commands you ran and what came back, not just "tests pass".
 
 - [ ] PR title is a conventional commit line
 - [ ] `uv run ruff check .` and `uv run ruff format --check .` pass
-- [ ] `uv run pytest -q -rs` passes locally (with ffmpeg installed)
+- [ ] `uv run pytest -q -rs` passes locally
 - [ ] CI stays deterministic and credential-free — no real backend calls, no secrets in fixtures or the PR body
-- [ ] `contract.py`, `tests/reference_remote.py` and the Cassette MCP service changed together if the contract changed
+- [ ] The `cassette-mcp` command changed in `.mcp.json`, `.codex-plugin/plugin.json` and `opencode.json` together, if it changed
 - [ ] Both skill copies updated together (`skills/` and `.agents/skills/`) if the skill changed
 - [ ] `README.md` and `README.zh-cn.md` kept as matching counterparts, if docs changed
-- [ ] No runtime state, media, exports, or `.env` committed
+- [ ] No media, exports, or `.env` committed
 
 ## Scope note
 
-The editing engine — shot selection, pacing, rendering — lives in the Cassette backend, not this
-repository. Changes to *how the AI edits* can't be merged here; this repo covers the client, its
-tools and host integrations. See [SUPPORT.md](../blob/main/SUPPORT.md).
+The tools and the editing engine — shot selection, pacing, rendering — live in the Cassette desktop app and
+the Cassette cloud, not this repository. Changes to *how the AI edits* or to the tools can't be merged
+here; this repo covers the plugin's manifests, the skill and host integrations. See [SUPPORT.md](../blob/main/SUPPORT.md).

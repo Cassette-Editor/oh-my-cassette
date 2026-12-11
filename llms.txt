@@ -1,13 +1,12 @@
 # Oh My Cassette
 
-> Oh My Cassette is an open-source MCP server (PyPI: `oh-my-cassette`) that lets Claude Code, Codex, OpenCode and Hermes drive the Cassette video editor: import local media, send the user's editing requests to the Cassette agent one turn at a time, read the versioned timeline back, undo/redo, and export.
+> Oh My Cassette is an open-source plugin that connects Claude Code, Codex, OpenCode and Hermes to the Cassette video editor through the Cassette desktop app: it registers the app's `cassette-mcp` command as the `cassette` MCP server and adds a skill. The agent opens or creates projects, imports media from the computer by absolute path, sends the user's editing requests to the Cassette agent one turn at a time, shows each change in Cassette through `cassette://` links, undoes turns, and exports.
 
-Hosts start it with `uvx oh-my-cassette==0.7.5`. It is a generic bridge to the Cassette MCP service (`CASSETTE_MCP_URL`, Streamable HTTP, bearer token): the editing tools, their descriptions and the workflow instructions come from that service. The bridge adds only what needs the user's machine: it transcodes local video with ffmpeg and uploads local files before a call, downloads exported files after one, and answers a typed `preparing` status while local work continues in the background. MIT licensed.
+The tools are served by the Cassette desktop app (0.4.0 or later, on a Mac or Linux) as the account signed in to the app; the first time a program uses them, Cassette asks the user whether it may and remembers the answer. Each start of the app links `~/.local/bin/cassette-mcp` to its launcher wherever the app is installed, and the plugin's manifests run that command by name with no shell or wrapper, so the host is the launcher's parent. The `oh-my-cassette` package on PyPI (`uvx oh-my-cassette==0.7.5`) is retired: it only serves a status tool saying the tools moved, and keeps no sign-in: signing in and out happens in the Cassette app. MIT licensed.
 
 ## Docs
 
 - [README](https://github.com/Cassette-Editor/oh-my-cassette/blob/main/README.md): overview, install per host, configuration
 - [Install guide for agents](https://github.com/Cassette-Editor/oh-my-cassette/blob/main/llms-install.md)
-- [Skill](https://github.com/Cassette-Editor/oh-my-cassette/blob/main/skills/cassette-video-edit/SKILL.md): the backend-independent rules a host follows
-- [Bridge contract](https://github.com/Cassette-Editor/oh-my-cassette/blob/main/src/oh_my_cassette/contract.py): what the bridge and the service agree on
+- [Skill](https://github.com/Cassette-Editor/oh-my-cassette/blob/main/skills/cassette-video-edit/SKILL.md): the version-independent rules a host follows
 - [Changelog](https://github.com/Cassette-Editor/oh-my-cassette/blob/main/CHANGELOG.md)

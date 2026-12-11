@@ -3,7 +3,7 @@
 
 [scanner]
 ignore_paths = [
-  # Test fixtures and the reference service's test token, not real secrets.
+  # Tests, not part of the plugin.
   "tests/*",
 ]
 
@@ -11,7 +11,7 @@ ignore_paths = [
 disabled = [
   # Both rules require every marketplace entry to be a vendored local bundle. This
   # marketplace publishes a git source pinned to the release's `vX.Y.Z` tag, which is
-  # how Codex and Claude Code install the plugin; the runtime itself comes from PyPI.
+  # how Codex and Claude Code install the plugin; the tools come from the Cassette desktop app.
   "MARKETPLACE_SOURCE_INVALID",
   "MARKETPLACE_UNSAFE_SOURCE",
 ]
