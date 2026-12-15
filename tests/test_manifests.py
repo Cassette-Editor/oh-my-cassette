@@ -140,6 +140,39 @@ def test_skill_copies_are_identical():
     assert re.search(r"^name: cassette-video-edit$", front, re.M)
 
 
+def test_the_command_skill_is_copied_and_sends_ordinary_edits_to_the_agent():
+    """The skill for the app's `cassette` command is for scripted edits; an ordinary request stays the agent's."""
+    canonical = ROOT / "skills/cassette-command/SKILL.md"
+    assert canonical.read_text("utf-8") == (ROOT / ".agents/skills/cassette-command/SKILL.md").read_text(
+        "utf-8"
+    )
+    front = canonical.read_text("utf-8").split("---")[1]
+    assert re.search(r"^name: cassette-command$", front, re.M)
+    assert "Use only when" in front and "cassette-video-edit" in front
+    body = canonical.read_text("utf-8")
+    # It names no MCP tool, and what the installed app's command takes outranks what it says.
+    assert not re.findall(r"`(cassette_[a-z_]+)`", body)
+    for topic in (
+        "cassette operations",
+        "stale_base",
+        "project_timeline_locked",
+        "PROTECTED_SHOT_CHANGED",
+        "Settings › Advanced",
+    ):
+        assert topic in body, topic
+
+
+def test_the_sdk_holds_no_logic_of_its_own():
+    """The npm package is a client of the app's command: it depends on nothing and ships what the app described."""
+    package = load("sdk/package.json")
+    assert package["name"] == "@cassette/sdk" and not package.get("dependencies")
+    assert set(package["files"]) == {"index.js", "index.d.ts", "operations.json", "README.md"}
+    names = [operation["name"] for operation in load("sdk/operations.json")["operations"]]
+    assert {"projects.list", "timeline.read", "timeline.write", "timeline.check"} <= set(names)
+    # Cassette's agent is reached through its MCP server, never through the command.
+    assert not [name for name in names if name.startswith("agent")]
+
+
 def test_skill_names_no_cassette_tool():
     """Cassette owns its tool names; the skill names only the retired package's status tool."""
     body = (ROOT / "skills/cassette-video-edit/SKILL.md").read_text("utf-8")

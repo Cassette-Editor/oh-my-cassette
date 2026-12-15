@@ -29,6 +29,7 @@ jobs:
             code:
               - 'src/**'
               - 'tests/**'
+              - 'sdk/**'
               - 'skills/**'
               - '.agents/skills/**'
               - 'pyproject.toml'
@@ -91,10 +92,21 @@ jobs:
           wheel="$(ls dist/oh_my_cassette-*.whl)"
           uvx --from "$wheel" oh-my-cassette --version
 
+  sdk:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Test the SDK with the runner's Node.js
+        working-directory: sdk
+        run: node --test test/
+
   # The one check branch protection requires: green when every job above passed or was skipped
   # because the change touches no code, red when any failed or was cancelled.
   ci-ok:
-    needs: [changes, lint, test]
+    needs: [changes, lint, test, sdk]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2

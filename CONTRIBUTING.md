@@ -1,7 +1,9 @@
 # Contributing to Oh My Cassette
 
 Thanks for helping. This repository is a plugin: host manifests that register the Cassette desktop
-app's own `cassette-mcp` command, and one skill that is copied to two places. The tools are Cassette's and live
+app's own `cassette-mcp` command, and skills that are each copied to two places. `sdk/` is `@cassette/sdk`,
+a client of the app's `cassette` command that holds no editing logic; `sdk/operations.json` is what
+`cassette operations` printed, replaced whole when the app's commands change. The tools are Cassette's and live
 in the app, so the skill names none of them. A small Python package (`src/oh_my_cassette`) stays on
 PyPI only for hosts still configured with the retired `uvx oh-my-cassette`; it keeps no sign-in.
 

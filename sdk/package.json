@@ -1,0 +1,15 @@
+{
+  "name": "@cassette/sdk",
+  "version": "0.1.0",
+  "description": "Read and edit the projects the Cassette desktop app keeps on this computer, through the app's cassette command.",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {".": {"types": "./index.d.ts", "default": "./index.js"}},
+  "files": ["index.js", "index.d.ts", "operations.json", "README.md"],
+  "engines": {"node": ">=20"},
+  "scripts": {"test": "node --test test/"},
+  "license": "MIT",
+  "repository": {"type": "git", "url": "git+https://github.com/Cassette-Editor/oh-my-cassette.git", "directory": "sdk"},
+  "keywords": ["cassette", "video-editing", "timeline"]
+}

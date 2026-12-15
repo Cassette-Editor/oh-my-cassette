@@ -191,6 +191,36 @@ agent:  (calls Cassette's export tool)
         "Exported: <the file Cassette saved in its export folder>"
 ```
 
+## Edit by script: the `cassette` command and `@cassette/sdk`
+
+Talking to the Cassette agent is one way in. The other is to edit the timeline yourself, exactly, from a script or from
+your coding agent: a Cassette app that has it installs a `cassette` command beside `cassette-mcp`, and
+[`@cassette/sdk`](https://github.com/Cassette-Editor/oh-my-cassette/tree/main/sdk) wraps it for JavaScript.
+
+```bash
+cassette projects list
+cassette media import <project> ./footage/beach.mov
+cassette timeline read <project>                     # the document, and the version a write names
+cassette timeline check <project> < write.json       # judged as the write would be; commits nothing
+cassette timeline write <project> < write.json       # one step of Cassette's history
+cassette export start <project> < /dev/null
+```
+
+- **Everything is done by the app, on this computer.** The command and the SDK hold no editing logic: Cassette validates
+  every write with the rules its own editor uses, and none of it calls a model or the Cassette cloud. `cassette help`
+  lists what the installed app takes.
+- **Cassette asks you per project.** The first time a program names a project, Cassette asks whether that program may
+  use that project, and remembers the answer for that project only; Settings › Advanced lists the answers.
+- **What it writes stays editable, and yours.** A script's write is a step of the project's history marked as a
+  program's. You undo it in Cassette; a program cannot move the history, cannot change a shot you protected, and is
+  refused while the Cassette agent is working on the project.
+- **Edit together.** Change the cut in Cassette and the script's next write is refused as stale until it reads what you
+  made of it.
+
+The [cassette-command skill](https://github.com/Cassette-Editor/oh-my-cassette/blob/main/skills/cassette-command/SKILL.md)
+teaches a coding agent the loop. It applies only when you ask for scripted or exact edits; an ordinary request still
+goes to the Cassette agent.
+
 ## Upgrading from 0.7 or earlier
 
 Up to 0.7, the `oh-my-cassette` command relayed to a Cassette MCP service in the cloud. Cassette retired that
@@ -228,6 +258,7 @@ manager; releases are in [CHANGELOG.md](https://github.com/Cassette-Editor/oh-my
 git clone https://github.com/Cassette-Editor/oh-my-cassette && cd oh-my-cassette
 uv sync --group dev
 uv run pytest -q          # the manifests and the retired PyPI entry point
+(cd sdk && node --test test/)   # the SDK, against a stand-in for the app's command
 ```
 
 The PyPI package `oh-my-cassette` is kept only for hosts still configured with its command;

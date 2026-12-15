@@ -9,4 +9,6 @@ The tools are served by the Cassette desktop app (0.4.0 or later, on a Mac or Li
 - [README](https://github.com/Cassette-Editor/oh-my-cassette/blob/main/README.md): overview, install per host, configuration
 - [Install guide for agents](https://github.com/Cassette-Editor/oh-my-cassette/blob/main/llms-install.md)
 - [Skill](https://github.com/Cassette-Editor/oh-my-cassette/blob/main/skills/cassette-video-edit/SKILL.md): the version-independent rules a host follows
+- [Command skill](https://github.com/Cassette-Editor/oh-my-cassette/blob/main/skills/cassette-command/SKILL.md): editing a timeline exactly with the app's `cassette` command, for scripted edits only
+- [SDK](https://github.com/Cassette-Editor/oh-my-cassette/blob/main/sdk/README.md): `@cassette/sdk`, the same command from JavaScript
 - [Changelog](https://github.com/Cassette-Editor/oh-my-cassette/blob/main/CHANGELOG.md)

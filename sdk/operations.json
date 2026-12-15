@@ -1,0 +1,283 @@
+{
+  "operations": [
+    {
+      "name": "projects.list",
+      "summary": "The projects Cassette keeps here, each with the id the other commands take.",
+      "usage": "cassette projects list"
+    },
+    {
+      "name": "projects.create",
+      "summary": "Makes a project, once the user allows it.",
+      "usage": "cassette projects create [--title <title>]"
+    },
+    {
+      "name": "media.import",
+      "summary": "Imports files of this computer into the project's library where they lie; each answers its media id.",
+      "usage": "cassette media import <project> <file>..."
+    },
+    {
+      "name": "timeline.read",
+      "summary": "The timeline as it stands: its document and the version a write names as its base.",
+      "usage": "cassette timeline read <project>",
+      "arguments": [],
+      "options": []
+    },
+    {
+      "name": "timeline.history",
+      "summary": "The steps of the timeline's history, each with who made it, and where its cursor stands.",
+      "usage": "cassette timeline history <project>",
+      "arguments": [],
+      "options": []
+    },
+    {
+      "name": "timeline.write",
+      "summary": "Commits a write of the timeline, whole or not at all, as this program's. It is refused while an Agent run works on the project (project_timeline_locked) and on a head that moved past its base (stale_base); neither changed anything, so read and send again.",
+      "usage": "cassette timeline write <project> [--write-id <string>] < document.json",
+      "arguments": [],
+      "options": [
+        {
+          "name": "write-id",
+          "kind": "string",
+          "summary": "A UUID naming this write: sent again under it, a write that committed answers with its first receipt."
+        }
+      ],
+      "input": "The write: {base: {projectId, documentVersion}, changes: [...], reason?}.",
+      "inputRequired": true
+    },
+    {
+      "name": "timeline.check",
+      "summary": "Judges a write as its commit would and commits nothing: what it would change and repair, or why it would be refused.",
+      "usage": "cassette timeline check <project> < document.json",
+      "arguments": [],
+      "options": [],
+      "input": "The write, as timeline.write takes it.",
+      "inputRequired": true
+    },
+    {
+      "name": "timeline.schema",
+      "summary": "What a write holds: the kinds of entity it changes, or with --entity (and --type for a clip) the changes a write may make of that kind as a JSON Schema of their fields, types and allowed values.",
+      "usage": "cassette timeline schema <project> [--entity <string>] [--type <string>]",
+      "arguments": [],
+      "options": [
+        {
+          "name": "entity",
+          "kind": "string",
+          "summary": "sequence, clip, transition, effect, annotation, motionDesign or colorLut."
+        },
+        {
+          "name": "type",
+          "kind": "string",
+          "summary": "A clip's type: video, image, audio, text, gap and the rest."
+        }
+      ]
+    },
+    {
+      "name": "timeline.range",
+      "summary": "The clips and transitions of a sequence that play in a range of its frames, each with the frames it plays.",
+      "usage": "cassette timeline range <project> [--sequence <string>] [--start-frame <integer>] [--end-frame <integer>]",
+      "arguments": [],
+      "options": [
+        {
+          "name": "sequence",
+          "kind": "string",
+          "summary": "The sequence asked about; the timeline's active sequence when omitted."
+        },
+        {
+          "name": "start-frame",
+          "kind": "integer",
+          "summary": "The first frame of the range."
+        },
+        {
+          "name": "end-frame",
+          "kind": "integer",
+          "summary": "The frame after its last."
+        }
+      ]
+    },
+    {
+      "name": "timeline.frame",
+      "summary": "What one frame of a sequence composes to: the layers that paint and sound there, through every nested sequence.",
+      "usage": "cassette timeline frame <project> [--sequence <string>] [--frame <integer>]",
+      "arguments": [],
+      "options": [
+        {
+          "name": "sequence",
+          "kind": "string",
+          "summary": "The sequence asked about; the timeline's active sequence when omitted."
+        },
+        {
+          "name": "frame",
+          "kind": "integer",
+          "summary": "The frame."
+        }
+      ]
+    },
+    {
+      "name": "timeline.occurrences",
+      "summary": "Where a file of the library, or a stretch of it, plays on the timeline: each clip that plays it, with the frames.",
+      "usage": "cassette timeline occurrences <project> <media> [--start-us <integer>] [--end-us <integer>]",
+      "arguments": [
+        {
+          "name": "media",
+          "summary": "A file of the library, by its id as media.list gives it."
+        }
+      ],
+      "options": [
+        {
+          "name": "start-us",
+          "kind": "integer",
+          "summary": "Where the stretch starts in the file, in microseconds."
+        },
+        {
+          "name": "end-us",
+          "kind": "integer",
+          "summary": "Where it ends."
+        }
+      ]
+    },
+    {
+      "name": "timeline.changes",
+      "summary": "What changed of the timeline between two versions its history holds: the entities added, removed and changed.",
+      "usage": "cassette timeline changes <project> [--from <integer>] [--to <integer>]",
+      "arguments": [],
+      "options": [
+        {
+          "name": "from",
+          "kind": "integer",
+          "summary": "The earlier version."
+        },
+        {
+          "name": "to",
+          "kind": "integer",
+          "summary": "The later version; the head when omitted."
+        }
+      ]
+    },
+    {
+      "name": "timeline.frames",
+      "summary": "Draws frames of a sequence as an export would and saves each as a JPEG, whose path the answer names.",
+      "usage": "cassette timeline frames <project> < document.json",
+      "arguments": [],
+      "options": [],
+      "input": "The frames: {frames: [frame, ...], width?, sequenceId?}; at most 64 frames, 640 pixels across unless width says.",
+      "inputRequired": true
+    },
+    {
+      "name": "media.transcript",
+      "summary": "What was said in a file of the library, or in a stretch of it, as its analysis transcribed it.",
+      "usage": "cassette media transcript <project> <media> [--start-us <integer>] [--end-us <integer>]",
+      "arguments": [
+        {
+          "name": "media",
+          "summary": "A file of the library, by its id as media.list gives it."
+        }
+      ],
+      "options": [
+        {
+          "name": "start-us",
+          "kind": "integer",
+          "summary": "Where the stretch starts in the file, in microseconds."
+        },
+        {
+          "name": "end-us",
+          "kind": "integer",
+          "summary": "Where it ends."
+        }
+      ]
+    },
+    {
+      "name": "media.matches",
+      "summary": "Every record the library's analyses published whose text holds what is asked for, by file and stretch: complete up to its limit. Speech comes with what was said; a description of a shot only says where the shot is.",
+      "usage": "cassette media matches <project> < document.json",
+      "arguments": [],
+      "options": [],
+      "input": "What to find: {text, regex?, caseSensitive?, records?: \"utterance\" | \"card\", mediaFileIds?, limit?}.",
+      "inputRequired": true
+    },
+    {
+      "name": "media.search",
+      "summary": "What each leg of the library's search finds for a query on this computer, each in its own order with its own score: by meaning, by the words it holds, and by the keyframes nearest it. Nothing ranks them across legs.",
+      "usage": "cassette media search <project> < document.json",
+      "arguments": [],
+      "options": [],
+      "input": "The query: {query, limit?}.",
+      "inputRequired": true
+    },
+    {
+      "name": "media.list",
+      "summary": "A page of the project's media library: its files with what was read of them, its folders and collections.",
+      "usage": "cassette media list <project> [--kind <string>] [--search <string>] [--rejected <string>] [--sort <string>] [--direction <string>] [--offset <integer>] [--limit <integer>]",
+      "arguments": [],
+      "options": [
+        {
+          "name": "kind",
+          "kind": "string",
+          "summary": "video, audio or image."
+        },
+        {
+          "name": "search",
+          "kind": "string",
+          "summary": "Only entries whose names hold these words."
+        },
+        {
+          "name": "rejected",
+          "kind": "string",
+          "summary": "hide (the default), show or only: the files the user marked unusable."
+        },
+        {
+          "name": "sort",
+          "kind": "string",
+          "summary": "name, imported, captured, duration, size or type."
+        },
+        {
+          "name": "direction",
+          "kind": "string",
+          "summary": "asc or desc."
+        },
+        {
+          "name": "offset",
+          "kind": "integer",
+          "summary": "Entries to skip."
+        },
+        {
+          "name": "limit",
+          "kind": "integer",
+          "summary": "Entries to list, at most 200."
+        }
+      ]
+    },
+    {
+      "name": "export.start",
+      "summary": "Starts rendering the timeline as it stands into the app's export folder; export.status follows it to its file.",
+      "usage": "cassette export start <project> < document.json",
+      "arguments": [],
+      "options": [],
+      "input": "What to export: {fileName?, output?, settings?, sequenceId?, range?, omitRoles?, sidecars?, force?}; {} for an MP4 of the whole sequence.",
+      "inputRequired": false
+    },
+    {
+      "name": "export.status",
+      "summary": "An export as it stands, with the file it saved once it completed.",
+      "usage": "cassette export status <project> <job>",
+      "arguments": [
+        {
+          "name": "job",
+          "summary": "The export, by the jobId its start answered."
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "export.cancel",
+      "summary": "Stops an export that is rendering.",
+      "usage": "cassette export cancel <project> <job>",
+      "arguments": [
+        {
+          "name": "job",
+          "summary": "The export, by the jobId its start answered."
+        }
+      ],
+      "options": []
+    }
+  ]
+}
