@@ -124,3 +124,11 @@ environment.
 - `pypi` environment as above. No repository secrets are required for releasing.
 - Keep private vulnerability reporting, secret scanning, push protection and Dependabot alerts
   enabled.
+
+## Release the Node SDK independently
+
+The SDK ships from `sdk/`. Its version in `sdk/package.json` is independent of the plugin, the retired PyPI package and MCP Registry. From a compatible desktop build, refresh the public contract with `cassette operations > sdk/operations.json`. Run `node sdk/scripts/types.mjs`, review the diff and update the client and examples together. Run the desktop QA suite against this checkout before tagging.
+
+In `sdk/`, run `npm test`, compile `scripts/usage.mts` as in CI and run `node scripts/pack.mjs`. A manual run of `publish-sdk.yml` only rehearses the release. Configure the npm trusted publisher for this repository, that workflow filename and the GitHub environment `npm`. Confirm package ownership, initial npm setup and a trusted-publishing capable npm CLI before the first release. The publishing job uses GitHub OIDC without a stored npm token.
+
+Push the tag `sdk-v<package version>` on the reviewed commit to release. Only a matching tag runs the public npm publish job. Use plain `v*` tags for plugin releases.

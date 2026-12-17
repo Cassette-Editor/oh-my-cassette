@@ -41,6 +41,7 @@ jobs:
               - '.codex-plugin/**'
               - 'release-please-config.json'
               - '.github/workflows/ci.yml'
+              - '.github/workflows/publish-sdk.yml'
 
   lint:
     needs: changes
@@ -101,7 +102,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Test the SDK with the runner's Node.js
         working-directory: sdk
-        run: node --test test/
+        run: |
+          npm test
+          npx --yes --package typescript@7.0.2 tsc --strict --noEmit --module nodenext --target es2022 scripts/usage.mts
+          node scripts/pack.mjs
 
   # The one check branch protection requires: green when every job above passed or was skipped
   # because the change touches no code, red when any failed or was cancelled.
