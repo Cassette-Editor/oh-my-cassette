@@ -88,6 +88,8 @@ Claude Code / Codex / OpenCode / Hermes  ──stdio──▶  cassette-mcp  ─
 项目就是 Cassette 应用存在那台电脑上的项目（项目文件夹里的 `.cassette` 包）；Cassette 的剪辑 agent
 在 Cassette 云端，以登录在应用上的账号运行。
 
+**每个 MCP 连接的工程列表初始为空。** 在应用里选择要授权的工程。读取过往对话、调用不同的 Agent 模式和导出分别授权。应用会针对当前方案版本逐次确认执行或拒绝。撤销请求会打开历史面板，由你决定回到哪一步。退出账号会断开连接。
+
 ## 配置
 
 | 变量 | 默认值 | 含义 |
@@ -180,31 +182,23 @@ agent:  （调用 Cassette 的导出工具）
         "Exported: <Cassette 保存在导出文件夹里的那个文件>"
 ```
 
-## 用脚本剪辑：`cassette` 命令和 `@cassette/sdk`
+## 用 `cassette` 和 `@cassette/sdk` 编写剪辑脚本
 
-和 Cassette agent 对话是一条路。另一条路是你自己精确地改时间线，用脚本，或者让你的编码 agent 来改：带有这个命令的 Cassette
-应用会在 `cassette-mcp` 旁边装一个 `cassette` 命令，[`@cassette/sdk`](https://github.com/Cassette-Editor/oh-my-cassette/tree/main/sdk)
-把它包成 JavaScript 接口。
+当你已经确定具体的剪辑步骤，或想批量重复同一套操作，可以使用 [Node SDK](sdk/README.md) 和[命令技能](skills/cassette-command/SKILL.md)。桌面应用需支持 `cassette operations` 列出的公开动作。需要根据素材做创作决策时，仍可通过 MCP 将任务交给 Cassette Agent。
 
-```bash
-cassette projects list
-cassette media import <project> ./footage/beach.mov
-cassette timeline read <project>                     # 文档，以及写入要指名的版本
-cassette timeline check <project> < write.json       # 按写入的规则判定，不提交
-cassette timeline write <project> < write.json       # Cassette 历史里的一步
-cassette export start <project> < /dev/null
+```js
+import {Cassette} from '@cassette/sdk';
+const app = await Cassette.connect();
+const project = await app.projects.choose({permissions: ['timeline.write']});
+const {revision} = await project.timeline.read();
+const batch = project.timeline.edit({revision, label: '片头'});
+const gap = batch.addGap({durationFrames: 90});
+batch.addText({text: '第一缕光', durationFrames: 60, position: {anchor: gap, offsetFrames: 0, lane: 1}});
+await batch.check();
+await batch.commit();
 ```
 
-- **一切都由应用在这台电脑上完成。** 命令和 SDK 里没有剪辑逻辑：每次写入都由 Cassette 用它自己编辑器的规则校验，全程不调用模型，
-  也不经过 Cassette 云端。`cassette help` 列出已安装的应用支持什么。
-- **Cassette 按工程问你。** 一个程序第一次指名某个工程时，Cassette 会问你是否允许它使用这个工程，并且只为这个工程记住回答；
-  “设置 › 高级”里列着这些回答。
-- **它写的东西仍然可编辑，也仍然归你。** 脚本的每次写入是工程历史里标为“程序”的一步。撤销由你在 Cassette 里做；程序不能移动历史，
-  不能改你保护的镜头，Cassette agent 在这个工程上工作时它的写入会被拒绝。
-- **一起剪。** 你在 Cassette 里改了剪辑之后，脚本的下一次写入会因为版本过期被拒绝，直到它重新读到你改后的样子。
-
-[cassette-command skill](https://github.com/Cassette-Editor/oh-my-cassette/blob/main/skills/cassette-command/SKILL.md)
-教编码 agent 这个流程。它只在你要求脚本化或精确剪辑时生效；普通的剪辑请求仍然交给 Cassette agent。
+让同一个 Node 进程完成选择、读取、试算和提交。新进程的授权列表为空。应用按工程分别确认读取摘要、访问素材内容、修改时间线和导出，每一批导入都要单独确认。需要账号的功能沿用桌面登录。只有用户可以在应用内撤销和重做。版本过期时先重读相关区间，再决定如何修改。
 
 ## 从 0.7 或更早版本升级
 
@@ -238,7 +232,7 @@ cassette export start <project> < /dev/null
 git clone https://github.com/Cassette-Editor/oh-my-cassette && cd oh-my-cassette
 uv sync --group dev
 uv run pytest -q          # 清单，以及已停用的 PyPI 入口
-(cd sdk && node --test test/)   # SDK，对着应用命令的替身测试
+(cd sdk && npm test)   # SDK，对着应用命令的替身测试
 ```
 
 PyPI 包 `oh-my-cassette` 只为还配置着它的命令的 host 保留；发布流程见

@@ -13,7 +13,7 @@ Report vulnerabilities privately through [GitHub private vulnerability reporting
 
 ## Trust boundaries
 
-This repository ships no program that handles your data. The host manifests run the Cassette desktop
+The host manifests run the Cassette desktop
 app's `cassette-mcp` command by name, with no arguments and no shell or wrapper in between. Each start of
 the app (0.4.0 or later, on a Mac or Linux) copies its launcher beside its socket and links
 `~/.local/bin/cassette-mcp` to that copy, so the host finds it on its `PATH` wherever the app is installed,
@@ -33,6 +33,14 @@ Everything past the launcher is Cassette's: the tools, their descriptions and in
 they act as, the files they import and the exports they save. A report about the app, its tools or the
 service belongs to Cassette, not here. The host runs whatever `cassette-mcp` its `PATH` names first, as
 it does for any command, so keep the folders on your `PATH` writable only by you.
+
+## Local editing and permissions
+
+Remembered MCP admission lets the host connect. Each connection needs its own project and action permissions. Older conversations and paid Agent work require additional consent. The app asks again for each import and plan decision. The user moves history in the editor.
+
+The open-source Node SDK passes selected files and public editing actions to the local `cassette` command and receives project summaries, excerpts and output paths. It holds no login credential. Code in the same interpreter process shares access. Use trusted scripts and a trusted executable path. A new process, account change or app exit ends the grant. Users can revoke access in Settings › Advanced.
+
+These checks cover the interfaces provided by Cassette. A program with operating-system file access may independently read files. Avoid giving an untrusted program access to your project directory or exported media.
 
 ## The retired PyPI package
 

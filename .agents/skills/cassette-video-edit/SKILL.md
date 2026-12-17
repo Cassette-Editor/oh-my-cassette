@@ -29,6 +29,13 @@ disagree with anything you remember, they win.
    conversation, tell them before the first import that the files they named go into a Cassette
    project, and go on once they agree.
 
+## Project and task permissions
+
+- Start with the project picker when the connection sees no projects. Request older conversations only to resume a task the user named. An existing project link still needs the user's approval.
+- The app confirms access to content, imports, exports and cloud Agent actions. Chat, plans and automatic edits have distinct permissions. Respect a refusal. A reviewed plan that has changed needs a fresh decision.
+- A history request opens the app for the user. Report that it is awaiting the user until the editor confirms an actual change. Keep the same connection to follow a render.
+- When the user explicitly wants a script or exact programmatic edits, follow the cassette-command skill.
+
 ## Local files
 
 - Imports take **absolute paths** of files on this computer. Resolve a path the user gave relative to the

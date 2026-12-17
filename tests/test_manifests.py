@@ -166,7 +166,13 @@ def test_the_sdk_holds_no_logic_of_its_own():
     """The npm package is a client of the app's command: it depends on nothing and ships what the app described."""
     package = load("sdk/package.json")
     assert package["name"] == "@cassette/sdk" and not package.get("dependencies")
-    assert set(package["files"]) == {"index.js", "index.d.ts", "contract.d.ts", "operations.json", "README.md"}
+    assert set(package["files"]) == {
+        "index.js",
+        "index.d.ts",
+        "contract.d.ts",
+        "operations.json",
+        "README.md",
+    }
     names = [operation["name"] for operation in load("sdk/operations.json")["operations"]]
     assert {"projects.list", "timeline.read", "timeline.write", "timeline.check"} <= set(names)
     # Cassette's agent is reached through its MCP server, never through the command.

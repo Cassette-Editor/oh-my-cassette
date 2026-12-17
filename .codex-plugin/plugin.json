@@ -1,7 +1,7 @@
 {
   "name": "oh-my-cassette",
   "version": "0.8.0",
-  "description": "Edit video with the Cassette desktop app from Codex: open or create a project, import local media, send editing turns, undo them, export.",
+  "description": "Edit video with the Cassette desktop app from Codex: open or create a project, import local media, send editing turns, review history in Cassette, export.",
   "author": {
     "name": "Oh My Cassette contributors",
     "url": "https://github.com/Cassette-Editor/oh-my-cassette"
@@ -31,7 +31,7 @@
   "interface": {
     "displayName": "Oh My Cassette",
     "shortDescription": "Edit video with the Cassette agent",
-    "longDescription": "Connects Codex to the Cassette editing agent through the Cassette desktop app: open or create a project, import media from this computer, relay the user's editing requests one turn at a time, show each change in Cassette, undo a turn, and export the final video.",
+    "longDescription": "Connects Codex to the Cassette editing agent through the Cassette desktop app: open or create a project, import media from this computer, relay the user's editing requests one turn at a time, show each change in Cassette, open history for user review, and export the final video.",
     "developerName": "Oh My Cassette contributors",
     "category": "Productivity",
     "capabilities": [

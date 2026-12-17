@@ -1,82 +1,57 @@
 # @cassette/sdk
 
-Read and edit the projects the [Cassette](https://trycassette.online) desktop app keeps on this
-computer, from JavaScript.
+Automate a local Cassette project with JavaScript or TypeScript. Node.js 20+ and a desktop build that exposes the public editing actions are required. The package uses the app's `cassette` command and has no runtime dependencies. Install from this checkout with `npm install ./sdk` at the repository root, or install the published package with `npm install @cassette/sdk` when available.
 
-This package is a thin client of the `cassette` command the app installs. It holds no editing
-logic and no credential: every call runs the command, the app does the work and validates every
-write with the rules its own editor uses, and nothing calls a model or Cassette's cloud. The first
-time a program names a project, Cassette asks the user whether that program may use it.
+## Add an editable title card
+
+Open Cassette. Run the following as an ES module and select a test project. This appends a 90-frame gap and places text over the first 60 frames. The project gains one history entry.
 
 ```js
-import {Cassette, CassetteError} from '@cassette/sdk';
+import {Cassette} from '@cassette/sdk';
 
-const cassette = await Cassette.connect();
-const [{projectId}] = await cassette.projects.list();
-const project = cassette.project(projectId);
-
-const {files} = await project.media.import(['/Users/me/clips/beach.mov']);
-const {meta} = await project.timeline.read();
-
-const write = {
-  base: {projectId, documentVersion: meta.version},
-  reason: 'Open on the beach',
-  changes: [{
-    op: 'create', entity: 'clip', type: 'video',
-    value: {durationInFrames: 90, source: {kind: 'media-file', mediaFileId: files[0].mediaFileId}},
-    placement: {kind: 'storyline', at: 'start'},
-  }],
-};
-await project.timeline.check(write);          // judged as the write would be; commits nothing
-try {
-  await project.timeline.write(write);        // one step of Cassette's history, as this program's
-} catch (error) {
-  if (error instanceof CassetteError && error.code === 'stale_base') {
-    // The user edited the timeline in Cassette since you read it: read again and redo the change.
-  } else throw error;
-}
+const app = await Cassette.connect();
+const project = await app.projects.choose({permissions: ['timeline.write']});
+const {revision} = await project.timeline.read();
+const batch = project.timeline.edit({revision, label: 'Opening title'});
+const background = batch.addGap({durationFrames: 90});
+batch.addText({
+  text: 'First light 🌄',
+  durationFrames: 60,
+  position: {anchor: background, offsetFrames: 0, lane: 1},
+});
+await batch.check();
+const receipt = await batch.commit();
+console.log(receipt.revision, receipt.created);
 ```
 
-## Requirements
+## Permissions
 
-- The Cassette desktop app with the `cassette` command, opened once so that the command is in
-  `~/.local/bin`, and that folder on your `PATH`. `cassette help` says what the installed app takes.
-- Node.js 20 or later.
+- Discovery uses `cassette operations`. Check `app.operations` for availability. An older build may need an update. Pass `{command: '/absolute/path/to/cassette', timeoutMs: 30000, signal}` to configure the executable, timeout or cancellation.
+- `app.projects.list()` starts empty. Use `choose()` or `create({title})`. With a known ID, `app.project(id)` gives you a handle. The app checks access when it receives a command.
+- Keep related calls in one Node process. Only run trusted code in it. Each project has its own read approval, with separate grants for `media.content`, `timeline.write` and `export`. Request these together in `permissions` when choosing or creating a project. The app asks separately for each import.
+- Settings › Advanced lets you revoke a grant. Process exit, app exit and account changes end access. The SDK holds no account token. Sign in to the app for features such as importing into its media library. MCP connections have separate permissions.
 
-## What it does
+## Read only what you need
 
-| | |
+`timeline.read()` gives a revision and sequence summaries. Use `timeline.range({startFrame: 0, endFrame: 90})` for clips and transitions. End points are exclusive. Timeline positions are frames, source intervals are microseconds. Use `frame` for layer information, `frames` for temporary JPEGs, `changes` to compare revisions, `occurrences` for source usage and `history` to inspect edits. Copy any frames you need before the process exits.
+
+`media.import(absolutePaths)` returns a result for every file. Keep successes and retry only failures. Iterate `media.pages({limit: 50})`, `media.transcripts(id)` or `media.matchPages({text: 'hello'})` with `for await`. Restart a library scan on `stale_page`. Use `media.search({query})` for relevant source ranges.
+
+## Write and recover
+
+Use `timeline.schema()` for public input fields. A batch supports `addMedia`, `addGap`, `addText`, `trim`, `split`, `move`, `rename`, `renameSequence`, `setText`, `setVolume`, `transform`, `remove`, `addTransition` and `removeTransition`. Place text on a connected lane. A split takes an absolute timeline frame inside the clip and returns a reference to its right half. Batch references are local. Use the IDs in `receipt.created` for later work.
+
+A check reserves nothing. Commit applies the entire batch or rejects it. Only the user can undo in Cassette. Inspect `CassetteError.code` and `body`.
+
+| Result | Recovery |
 | --- | --- |
-| `cassette.projects.list()`, `.create({title})` | The projects the app keeps here; making one asks the user. |
-| `project.media.import(files)`, `.list(options)` | Files of this computer into the library, where they lie; the library. |
-| `project.media.transcript(id)`, `.matches(query)`, `.search(query)` | What was said in a file; every record that holds a text; what each kind of search finds. |
-| `project.timeline.read()`, `.history()`, `.changes({from})` | The document and its version; the steps of its history; what changed since a version. |
-| `project.timeline.schema({entity, type})` | What a change of one kind of entity holds, as a JSON Schema. |
-| `project.timeline.check(write)`, `.write(write)` | Judge a write, or commit it: whole or not at all. |
-| `project.timeline.range(...)`, `.frame(...)`, `.occurrences(id)` | What plays in a range; what one frame composes to; where a file is used. |
-| `project.timeline.frames({frames})` | Draws frames as the export would; answers the path of each JPEG. |
-| `project.export.start(request)`, `.status(jobId)`, `.cancel(jobId)` | Renders in the app; `saved.file` once `status` is `done`. |
-| `project.call(name, {values, options, input})` | Any command the installed app has, by name. |
+| `commit_unknown` | Call the same batch's `commit()` again. For crash recovery save `batch.request()` and `batch.writeId` before submitting, then use `timeline.write(request, {writeId})` with those identical values. |
+| `stale_base` | Read the new head and affected range, then decide on a fresh batch. |
+| `project_timeline_locked` | Wait for the Agent to finish and read again. |
+| `rejected` | Inspect diagnostics. Leave protected shots unchanged. |
+| `not_allowed` | Respect the selection or permission decision. |
+| `incompatible_app`, `operation_unavailable`, `invalid_result` | Check the installed app and SDK together. |
 
-`cassette.operations` is what the installed app's command takes. A method for a command the app
-lacks throws `CassetteError` with `code: 'operation_unavailable'`: update the app.
+When asked to export, use `project.export.start({revision: receipt.revision})` and follow `project.export.status(jobId)` in the same process. A completed job with a local file reports `saved.file`. The starting process may cancel its own job with `project.export.cancel(jobId)`.
 
-## Errors
-
-A call the app refuses throws `CassetteError`: `code` is the app's (`stale_base`,
-`project_timeline_locked`, `rejected`, `not_allowed`, `project_not_found`, …) and `body` is the JSON
-it answered, with the `diagnostics` of a rejected write. Nothing is retried for you.
-
-- `stale_base`: the timeline moved since you read it. Read again and redo your change on it.
-- `project_timeline_locked`: Cassette's agent is working on the project. Send the same write again later.
-- A diagnostic `PROTECTED_SHOT_CHANGED`: the user protected that shot from automated edits.
-- `not_allowed`: the user refused this program the project.
-
-A program cannot move Cassette's history: undo and redo are the user's, in the app.
-
-## Types
-
-A write's frame (`TimelineWrite`, `TimelineChange`) is typed. The fields of a change's `value` and
-`set` are the fields the entity has in the document `timeline.read()` returns;
-`timeline.schema()` gives them for one kind of entity, and the app is what validates them.
-Answers are typed loosely.
+For creative delegation, plan approval or conversations, use the desktop MCP tools. The SDK never calls Cassette Agent.
