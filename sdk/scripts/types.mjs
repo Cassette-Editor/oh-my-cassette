@@ -34,7 +34,6 @@ const generated = [
   declaration(edit, 'EditRequest'),
   ...names.map(([key, name]) => declaration(results[key], name)),
   'export interface Results {\n' + names.map(([key, name]) => "  '" + key + "': " + name + ';').join('\n') + '\n}',
-  '',
-].join('\n\n');
+].join('\n\n') + '\n';
 if (process.argv.includes('--check')) assert.equal(readFileSync(output, 'utf8'), generated);
 else writeFileSync(output, generated);

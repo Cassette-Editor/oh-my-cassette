@@ -136,4 +136,3 @@ export interface Results {
   'export.status': ExportStatus;
   'export.cancel': ExportCancel;
 }
-
