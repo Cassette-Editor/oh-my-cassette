@@ -59,7 +59,11 @@ function flags(options) {
 
 // Check the shape we consume. The app owns value constraints, cross-item validity and authorization.
 function matches(value, root, node = root) {
-  if (node.$ref) return matches(value, root, root.$defs[node.$ref.split('/').at(-1)]);
+  if (!node || typeof node !== 'object') return false;
+  if (node.$ref) {
+    const ref = root.$defs?.[node.$ref.split('/').at(-1)];
+    return !!ref && matches(value, root, ref);
+  }
   if ('const' in node) return value === node.const;
   if (node.enum) return node.enum.includes(value);
   if (node.oneOf || node.anyOf) return (node.oneOf ?? node.anyOf).some(part => matches(value, root, part));
@@ -109,6 +113,16 @@ async function* pages(read, offset = 0) {
   }
 }
 
+// Check the installed command before sending side effects. Optional flags are checked only when used.
+function compatible(op, results) {
+  const expected = contract.operations.find(entry => entry.name === op?.name);
+  if (!expected || !results[op.name] || expected.permission !== op.permission || expected.inputRequired !== op.inputRequired) return false;
+  const names = operation => (operation.arguments ?? []).map(arg => arg.name);
+  if (JSON.stringify(names(expected)) !== JSON.stringify(names(op))) return false;
+  const result = contract.results[op.name];
+  return (result.required ?? []).every(key => results[op.name].required?.includes(key));
+}
+
 export class Cassette {
   #connection;
   #operations;
@@ -116,8 +130,7 @@ export class Cassette {
     this.#connection = connection;
     this.#operations = available;
     const open = async (name, {title, permissions} = {}) => {
-      const info = await this.#run(name, [...(title === undefined ? [] : ['--title', title]),
-        ...(permissions?.length ? ['--permissions', permissions.join(',')] : [])]);
+      const info = await this.#run(name, [], {title, permissions: permissions?.length ? permissions.join(',') : undefined});
       return {...info, ...this.project(info.projectId)};
     };
     this.projects = {
@@ -133,18 +146,21 @@ export class Cassette {
     if (!Array.isArray(live?.operations) || !live.edit || !live.results) {
       throw new CassetteError('incompatible_app', 'Update Cassette to a build with public editing actions and typed command results.');
     }
-    return new Cassette(connection, live.operations.filter(op => Object.hasOwn(contract.results, op.name) && live.results[op.name]));
+    return new Cassette({...connection, edit: live.edit}, live.operations.filter(op => compatible(op, live.results)));
   }
 
   get operations() {return structuredClone(this.#operations);}
 
   async #run(name, values = [], options, input, writeId) {
     const operation = this.#operations.find(op => op.name === name);
-    if (!operation || Object.keys(options ?? {}).some(key => options[key] != null && !operation.options?.some(o => o.name === key))) {
+    const spec = contract.operations.find(op => op.name === name);
+    if (!operation || Object.keys(options ?? {}).some(key => options[key] != null && !operation.options?.some(o =>
+      o.name === key && spec.options?.some(flag => flag.name === key && flag.kind === o.kind)))) {
       throw new CassetteError('operation_unavailable', 'The installed Cassette does not support this use of ' + name + '.');
     }
-    if ((name === 'timeline.write' || name === 'timeline.check') && !matches(input, contract.edit)) {
-      throw new CassetteError('invalid_request', 'Expected a revision and public editing actions. Check timeline.schema().');
+    if (name === 'timeline.write' || name === 'timeline.check') {
+      if (!matches(input, contract.edit)) throw new CassetteError('invalid_request', 'Expected a revision and public editing actions. Check timeline.schema().');
+      if (!matches(input, this.#connection.edit)) throw new CassetteError('operation_unavailable', 'The installed Cassette does not accept these edits.');
     }
     const result = await invoke(this.#connection, [...name.split('.'), ...values, ...flags(options)], input, writeId);
     if (!matches(result, contract.results[name])) {

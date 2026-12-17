@@ -55,13 +55,7 @@ type TimelineRangePart1 = string;
 type TimelineRangePart2 = string;
 type TimelineRangePart3 = number;
 type TimelineRangePart4 = boolean;
-type TimelineRangePart5 = number;
-type TimelineRangePart6 = number;
-type TimelineRangePart7 = number;
-type TimelineRangePart8 = number;
-type TimelineRangePart9 = number;
-type TimelineRangePart10 = number;
-export type TimelineRange = {revision: TimelineRangePart0; sequenceId: TimelineRangePart1; startFrame: TimelineRangePart0; endFrame: TimelineRangePart0; clips: Array<{id: TimelineRangePart1; name: TimelineRangePart2; type: TimelineRangePart2; lane: TimelineRangePart3; startFrame: TimelineRangePart0; endFrame: TimelineRangePart0; protected: TimelineRangePart4; disabled: TimelineRangePart4; mediaId?: TimelineRangePart1; text?: TimelineRangePart2; source?: {startUs: TimelineRangePart0; endUs: TimelineRangePart0}; volume?: TimelineRangePart3; transform?: {x?: TimelineRangePart5; y?: TimelineRangePart6; rotation?: TimelineRangePart7; scaleX?: TimelineRangePart8; scaleY?: TimelineRangePart9; opacity?: TimelineRangePart10}}>; transitions: Array<{id: TimelineRangePart1; from: TimelineRangePart1; to: TimelineRangePart1; startFrame: TimelineRangePart0; endFrame: TimelineRangePart0; style: TimelineRangePart2}>};
+export type TimelineRange = {revision: TimelineRangePart0; sequenceId: TimelineRangePart1; startFrame: TimelineRangePart0; endFrame: TimelineRangePart0; clips: Array<{id: TimelineRangePart1; name: TimelineRangePart2; type: TimelineRangePart2; lane: TimelineRangePart3; startFrame: TimelineRangePart0; endFrame: TimelineRangePart0; protected: TimelineRangePart4; disabled: TimelineRangePart4; mediaId?: TimelineRangePart1; text?: TimelineRangePart2; source?: {startUs: TimelineRangePart0; endUs: TimelineRangePart0}; volume?: TimelineRangePart3; transform?: {x?: number; y?: number; rotation?: number; scaleX?: number; scaleY?: number; opacity?: number}}>; transitions: Array<{id: TimelineRangePart1; from: TimelineRangePart1; to: TimelineRangePart1; startFrame: TimelineRangePart0; endFrame: TimelineRangePart0; style: TimelineRangePart2}>};
 
 type TimelineFramePart0 = number;
 type TimelineFramePart1 = string;

@@ -108,3 +108,18 @@ test('conflicts and busy projects never trigger automatic resubmission', async t
   await assert.rejects(timeline.write(request), {code: 'project_timeline_locked', retryable: true});
   assert.equal(host.calls().length, 2);
 });
+
+test('an operation with the same name cannot silently lose a required result, action or flag', async t => {
+  const live = structuredClone(contract);
+  live.results['timeline.write'].required = ['ok'];
+  live.operations.find(op => op.name === 'projects.choose').options = [];
+  live.edit.properties.edits.items = {type: 'string'};
+  const host = fixture(t, {}, live);
+  const app = await host.connect();
+  const batch = app.project(projectId).timeline.edit({revision: 0});
+  batch.addGap({durationFrames: 1});
+  await assert.rejects(app.projects.choose({permissions: ['timeline.write']}), {code: 'operation_unavailable'});
+  await assert.rejects(batch.check(), {code: 'operation_unavailable'});
+  await assert.rejects(batch.commit(), {code: 'operation_unavailable'});
+  assert.deepEqual(host.calls(), []);
+});
