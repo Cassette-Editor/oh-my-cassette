@@ -33,7 +33,7 @@ console.log(receipt.revision, receipt.created);
 
 ## Read only what you need
 
-`timeline.read()` gives a revision and sequence summaries. Use `timeline.range({startFrame: 0, endFrame: 90})` for clips and transitions. End points are exclusive. Timeline positions are frames, source intervals are microseconds. Use `frame` for layer information, `frames` for temporary JPEGs, `changes` to compare revisions, `occurrences` for source usage and `history` to inspect edits. Copy any frames you need before the process exits.
+`timeline.read()` gives a revision and sequence summaries. Use `timeline.range({startFrame: 0, endFrame: 90})` for clips and transitions. End points are exclusive. Timeline positions are frames, source intervals are microseconds. For a sequence with frame rate `fps`, frame `n` begins at `n * fps.den / fps.num` seconds. Use `frame` for layer information, `frames` for temporary JPEGs, `changes` to compare revisions, `occurrences` for source usage and `history` to inspect edits. Copy any frames you need before the process exits.
 
 `media.import(absolutePaths)` returns a result for every file. Keep successes and retry only failures. Iterate `media.pages({limit: 50})`, `media.transcripts(id)` or `media.matchPages({text: 'hello'})` with `for await`. Restart a library scan on `stale_page`. Use `media.search({query})` for relevant source ranges.
 
