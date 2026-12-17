@@ -1,108 +1,187 @@
-// A thin client of the Cassette desktop app's `cassette` command. Everything is done by the app: this package holds
-// no editing logic and no credential. Each call runs the command, which asks the app as the program running this code;
-// the app asks the user once whether that program may use the project it names.
 import {spawn} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 
-/** A call the app refused, could not read, or does not have. `code` names why; `body` is what the app answered. */
+const contract = JSON.parse(readFileSync(new URL('./operations.json', import.meta.url), 'utf8'));
+const actions = new Set(contract.edit.$defs[contract.edit.properties.edits.items.$ref.split('/').at(-1)].oneOf.map(edit => edit.properties.action.const));
+
 export class CassetteError extends Error {
-  constructor(code, message, {exitCode = null, body = null} = {}) {
-    super(message);
+  constructor(code, message, {exitCode = null, body = null, writeId, cause} = {}) {
+    super(message, {cause});
     this.name = 'CassetteError';
     this.code = code;
     this.exitCode = exitCode;
     this.body = body;
+    this.writeId = writeId;
+    this.retryable = body?.retryable === true;
   }
 }
 
-/** Runs the command once: its words, the JSON on its input, and what it printed and exited with. */
-function run(command, words, input) {
+function invoke({command, signal, timeoutMs}, words, input, writeId) {
+  const payload = input === undefined ? '' : JSON.stringify(input);
   return new Promise((resolve, reject) => {
-    const child = spawn(command, words, {stdio: ['pipe', 'pipe', 'pipe']});
+    const child = spawn(command, words, {stdio: ['pipe', 'pipe', 'pipe'], signal, timeout: timeoutMs});
     let stdout = '', stderr = '';
-    child.stdout.on('data', chunk => {stdout += chunk;});
-    child.stderr.on('data', chunk => {stderr += chunk;});
-    child.on('error', error => reject(error.code === 'ENOENT'
-      ? new CassetteError('command_not_found', `The ${command} command is not on the PATH. Install or update the Cassette desktop app and open it once.`)
-      : error));
-    child.on('close', exitCode => resolve({stdout, stderr, exitCode}));
-    child.stdin.on('error', () => {});
-    child.stdin.end(input === undefined ? '' : JSON.stringify(input));
+    child.stdout.setEncoding('utf8').on('data', chunk => {stdout += chunk;});
+    child.stderr.setEncoding('utf8').on('data', chunk => {stderr += chunk;});
+    const interrupted = (code, cause) => reject(new CassetteError(writeId ? 'commit_unknown' : code,
+      writeId ? 'The commit result is unknown. Retry only the identical write with its original writeId.'
+        : stderr.trim() || 'The Cassette command did not return a result.', {writeId, cause}));
+    child.on('error', error => {
+      if (error.code === 'ENOENT') reject(new CassetteError('command_not_found', 'Install and open Cassette, then check your PATH.'));
+      else interrupted(error.name === 'AbortError' ? 'cancelled' : 'unavailable', error);
+    });
+    child.on('close', (exitCode, stop) => {
+      if (stop) return interrupted('interrupted');
+      if (exitCode === 2) return reject(new CassetteError('usage', stderr.trim(), {exitCode, writeId}));
+      if (!stdout.trim()) return interrupted('unavailable');
+      let body;
+      try {body = JSON.parse(stdout);} catch (error) {return interrupted('invalid_result', error);}
+      const name = words.slice(0, 2).join('.');
+      if (exitCode !== 0 || body?.ok === false) {
+        // Import is a per-file operation. A mixed batch has already changed the library.
+        if (name === 'media.import' && Array.isArray(body?.files)) return resolve(body);
+        if (writeId && body?.code === 'invalid_result') return interrupted('invalid_result');
+        const code = body?.code ?? body?.status ?? body?.error ?? 'refused';
+        return reject(new CassetteError(code, body?.message ?? body?.issues?.[0]?.message ?? 'Cassette refused ' + name + ' (' + code + ').',
+          {exitCode, body, writeId}));
+      }
+      resolve(body);
+    });
+    child.stdin.on('error', () => {}); // Usage errors can close the pipe before the payload is consumed.
+    child.stdin.end(payload);
   });
 }
 
-const optionWords = options => Object.entries(options ?? {}).flatMap(([name, value]) =>
-  value === undefined || value === null || value === false ? [] : value === true ? [`--${name}`] : [`--${name}`, String(value)]);
+function flags(options) {
+  return Object.entries(options ?? {}).flatMap(([name, value]) => value == null ? [] : ['--' + name, String(value)]);
+}
+
+// Check the shape we consume. The app owns value constraints, cross-item validity and authorization.
+function matches(value, root, node = root) {
+  if (node.$ref) return matches(value, root, root.$defs[node.$ref.split('/').at(-1)]);
+  if ('const' in node) return value === node.const;
+  if (node.enum) return node.enum.includes(value);
+  if (node.oneOf || node.anyOf) return (node.oneOf ?? node.anyOf).some(part => matches(value, root, part));
+  if (Array.isArray(node.type)) return node.type.some(type => matches(value, root, {type}));
+  if (node.type === 'object') {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    if (node.required?.some(key => !Object.hasOwn(value, key))) return false;
+    return Object.entries(value).every(([key, child]) => Object.hasOwn(node.properties ?? {}, key)
+      ? matches(child, root, node.properties[key]) : node.additionalProperties !== false);
+  }
+  if (node.type === 'array') return Array.isArray(value) && value.every(child => matches(child, root, node.items));
+  if (node.type === 'integer') return Number.isSafeInteger(value);
+  return node.type === 'null' ? value === null : typeof value === node.type;
+}
+
+function batch(timeline, {revision, label, writeId = randomUUID()}) {
+  const edits = [];
+  let submitted;
+  const request = () => structuredClone({revision, ...(label !== undefined && {label}), edits});
+  const result = {
+    writeId,
+    add(edit) {
+      if (submitted) throw new CassetteError('already_submitted', 'Start a new batch for a different write.');
+      if (!actions.has(edit.action)) throw new CassetteError('invalid_request', 'Unknown editing action.');
+      const index = edits.push(structuredClone(edit)) - 1;
+      if (['addMedia', 'addText', 'addGap', 'split'].includes(edit.action)) return {edit: index};
+    },
+    request,
+    check: () => timeline.check(request()),
+    commit: () => timeline.write(submitted ??= request(), {writeId}),
+  };
+  for (const action of actions) result[action] = options => result.add({...options, action});
+  return Object.freeze(result);
+}
+
+async function* pages(read, offset = 0) {
+  let revision;
+  for (;;) {
+    const page = await read(offset);
+    revision ??= page.revision;
+    if (page.revision !== revision) throw new CassetteError('stale_page', 'The library changed while paging. Read it again.');
+    yield page;
+    const next = page.page ? offset + page.page.entries.length : page.nextOffset;
+    if (page.page ? next >= page.page.total : !page.truncated) return;
+    if (!Number.isSafeInteger(next) || next <= offset) throw new CassetteError('invalid_result', 'The page cursor did not advance.');
+    offset = next;
+  }
+}
 
 export class Cassette {
-  #command;
+  #connection;
   #operations;
-
-  constructor(command, operations) {
-    this.#command = command;
-    this.#operations = operations;
+  constructor(connection, available) {
+    this.#connection = connection;
+    this.#operations = available;
+    const open = async (name, {title, permissions} = {}) => {
+      const info = await this.#run(name, [...(title === undefined ? [] : ['--title', title]),
+        ...(permissions?.length ? ['--permissions', permissions.join(',')] : [])]);
+      return {...info, ...this.project(info.projectId)};
+    };
     this.projects = {
-      list: async () => (await this.run(['projects', 'list'])).projects,
-      create: ({title} = {}) => this.run(['projects', 'create', ...title ? ['--title', title] : []]),
+      list: async () => (await this.#run('projects.list')).projects,
+      choose: options => open('projects.choose', options),
+      create: options => open('projects.create', options),
     };
   }
 
-  /** Connects to the app through its command, reading what the installed app's command takes. */
-  static async connect({command = 'cassette'} = {}) {
-    const {stdout, stderr, exitCode} = await run(command, ['operations']);
-    if (exitCode !== 0) throw new CassetteError('unavailable', stderr.trim() || 'Cassette did not answer.', {exitCode});
-    return new Cassette(command, JSON.parse(stdout).operations);
-  }
-
-  /** Every command the installed app answers: its name, what it does and what it takes. */
-  get operations() {
-    return this.#operations;
-  }
-
-  /** Runs the command's words with a JSON document on its input, and reads the JSON it answers. */
-  async run(words, input) {
-    const name = words.slice(0, 2).join('.');
-    if (!this.#operations.some(operation => operation.name === name)) {
-      throw new CassetteError('operation_unavailable', `The installed Cassette has no "${words.slice(0, 2).join(' ')}"; update the Cassette desktop app.`);
+  static async connect({command = 'cassette', signal, timeoutMs = 0} = {}) {
+    const connection = {command, signal, timeoutMs};
+    const live = await invoke(connection, ['operations']);
+    if (!Array.isArray(live?.operations) || !live.edit || !live.results) {
+      throw new CassetteError('incompatible_app', 'Update Cassette to a build with public editing actions and typed command results.');
     }
-    const {stdout, stderr, exitCode} = await run(this.#command, words, input);
-    if (exitCode === 2 || stdout.trim() === '') throw new CassetteError('usage', stderr.trim() || 'Cassette could not read the command.', {exitCode});
-    const body = JSON.parse(stdout);
-    if (exitCode !== 0) {
-      throw new CassetteError(body?.code ?? body?.status ?? body?.error ?? 'refused', body?.message ?? `Cassette refused ${name}.`, {exitCode, body});
-    }
-    return body;
+    return new Cassette(connection, live.operations.filter(op => Object.hasOwn(contract.results, op.name) && live.results[op.name]));
   }
 
-  /** A project the app keeps, by its id as `projects.list` gives it. */
+  get operations() {return structuredClone(this.#operations);}
+
+  async #run(name, values = [], options, input, writeId) {
+    const operation = this.#operations.find(op => op.name === name);
+    if (!operation || Object.keys(options ?? {}).some(key => options[key] != null && !operation.options?.some(o => o.name === key))) {
+      throw new CassetteError('operation_unavailable', 'The installed Cassette does not support this use of ' + name + '.');
+    }
+    if ((name === 'timeline.write' || name === 'timeline.check') && !matches(input, contract.edit)) {
+      throw new CassetteError('invalid_request', 'Expected a revision and public editing actions. Check timeline.schema().');
+    }
+    const result = await invoke(this.#connection, [...name.split('.'), ...values, ...flags(options)], input, writeId);
+    if (!matches(result, contract.results[name])) {
+      throw new CassetteError(writeId ? 'commit_unknown' : 'invalid_result', 'Unexpected result from ' + name + '.', {writeId});
+    }
+    return result;
+  }
+
   project(projectId) {
-    const call = (name, {values = [], options, input} = {}) => this.run([...name.split('.'), projectId, ...values, ...optionWords(options)], input);
-    return {
-      projectId,
-      call,
-      timeline: {
-        read: () => call('timeline.read'),
-        history: () => call('timeline.history'),
-        write: (write, {writeId} = {}) => call('timeline.write', {options: {'write-id': writeId}, input: write}),
-        check: write => call('timeline.check', {input: write}),
-        schema: ({entity, type} = {}) => call('timeline.schema', {options: {entity, type}}),
-        range: ({startFrame, endFrame, sequence}) => call('timeline.range', {options: {'start-frame': startFrame, 'end-frame': endFrame, sequence}}),
-        frame: ({frame, sequence}) => call('timeline.frame', {options: {frame, sequence}}),
-        occurrences: (mediaId, {startUs, endUs} = {}) => call('timeline.occurrences', {values: [mediaId], options: {'start-us': startUs, 'end-us': endUs}}),
-        changes: ({from, to}) => call('timeline.changes', {options: {from, to}}),
-        frames: request => call('timeline.frames', {input: request}),
-      },
-      media: {
-        list: options => call('media.list', {options}),
-        import: files => call('media.import', {values: files}),
-        transcript: (mediaId, {startUs, endUs} = {}) => call('media.transcript', {values: [mediaId], options: {'start-us': startUs, 'end-us': endUs}}),
-        matches: query => call('media.matches', {input: query}),
-        search: query => call('media.search', {input: query}),
-      },
-      export: {
-        start: request => call('export.start', {input: request ?? {}}),
-        status: jobId => call('export.status', {values: [jobId]}),
-        cancel: jobId => call('export.cancel', {values: [jobId]}),
-      },
+    const call = (name, options, input, values = [], writeId) => this.#run(name, [projectId, ...values], options, input, writeId);
+    const timeline = {
+      read: () => call('timeline.read'),
+      history: () => call('timeline.history'),
+      schema: () => call('timeline.schema'),
+      edit: options => batch(timeline, options),
+      check: input => call('timeline.check', undefined, input),
+      write: (input, {writeId = randomUUID()} = {}) => call('timeline.write', {'write-id': writeId}, input, [], writeId),
+      range: ({startFrame, endFrame, sequence}) => call('timeline.range', {'start-frame': startFrame, 'end-frame': endFrame, sequence}),
+      frame: ({frame, sequence}) => call('timeline.frame', {frame, sequence}),
+      frames: request => call('timeline.frames', undefined, request),
+      occurrences: (id, {startUs, endUs} = {}) => call('timeline.occurrences', {'start-us': startUs, 'end-us': endUs}, undefined, [id]),
+      changes: options => call('timeline.changes', options),
     };
+    const media = {
+      list: options => call('media.list', options),
+      import: files => call('media.import', undefined, undefined, files),
+      transcript: (id, {startUs, endUs, offset, limit} = {}) => call('media.transcript', {'start-us': startUs, 'end-us': endUs, offset, limit}, undefined, [id]),
+      matches: query => call('media.matches', undefined, query),
+      search: query => call('media.search', undefined, query),
+      pages: options => pages(offset => media.list({...options, offset}), options?.offset),
+      transcripts: (id, options) => pages(offset => media.transcript(id, {...options, offset}), options?.offset),
+      matchPages: query => pages(offset => media.matches({...query, offset}), query.offset),
+    };
+    return {projectId, timeline, media, export: {
+      start: request => call('export.start', undefined, request ?? {}),
+      status: id => call('export.status', undefined, undefined, [id]),
+      cancel: id => call('export.cancel', undefined, undefined, [id]),
+    }};
   }
 }

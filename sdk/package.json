@@ -6,9 +6,9 @@
   "main": "./index.js",
   "types": "./index.d.ts",
   "exports": {".": {"types": "./index.d.ts", "default": "./index.js"}},
-  "files": ["index.js", "index.d.ts", "operations.json", "README.md"],
+  "files": ["index.js", "index.d.ts", "contract.d.ts", "operations.json", "README.md"],
   "engines": {"node": ">=20"},
-  "scripts": {"test": "node --test test/"},
+  "scripts": {"test": "node scripts/types.mjs --check && node --test test/"},
   "license": "MIT",
   "repository": {"type": "git", "url": "git+https://github.com/Cassette-Editor/oh-my-cassette.git", "directory": "sdk"},
   "keywords": ["cassette", "video-editing", "timeline"]

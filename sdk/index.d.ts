@@ -1,92 +1,82 @@
-/** A command the installed Cassette app answers, as `cassette operations` lists it. */
+import type {EditRequest, Results} from './contract.js';
+export type * from './contract.js';
+
+export type ProjectPermission = 'project.read' | 'media.content' | 'timeline.write' | 'export';
 export interface CassetteOperation {
-  name: string;
+  name: keyof Results;
   summary: string;
   usage: string;
+  permission?: ProjectPermission;
   arguments?: Array<{name: string; summary: string}>;
   options?: Array<{name: string; kind: 'string' | 'integer' | 'flag'; summary: string}>;
   input?: string;
   inputRequired?: boolean;
 }
-
-/** A call the app refused (`exitCode` 1, `body` its answer), could not read (2), or does not have. */
 export class CassetteError extends Error {
   code: string;
   exitCode: number | null;
   body: unknown;
+  writeId?: string;
+  retryable: boolean;
 }
+export type Edit = EditRequest['edits'][number];
+type Created<A> = A extends 'addMedia' | 'addText' | 'addGap' | 'split' ? {edit: number} : void;
+export type EditBatch = {
+  readonly writeId: string;
+  add<E extends Edit>(edit: E): Created<E['action']>;
+  request(): EditRequest;
+  check(): Promise<Results['timeline.check']>;
+  commit(): Promise<Results['timeline.write']>;
+} & {[A in Edit['action']]: (input: Omit<Extract<Edit, {action: A}>, 'action'>) => Created<A>};
 
-/** An entity a change names: its id as the timeline reads it, or the entity an earlier change of the same write creates. */
-export type TimelineReference = string | {createdAt: number};
-
-/**
- * One change of a write. `value` is what a create writes and `set` what an update changes, in the fields the entity has
- * in the timeline document; `timeline.schema` gives the changes of one kind of entity as a JSON Schema.
- */
-export interface TimelineChange {
-  op: 'create' | 'update' | 'delete';
-  entity: 'sequence' | 'clip' | 'transition' | 'effect' | 'annotation' | 'motionDesign' | 'colorLut';
-  /** A clip's type: video, image, gif, sticker, audio, text, gap, adjustment, graphic, nested-sequence or multicam. */
-  type?: string;
-  target?: TimelineReference;
-  value?: Record<string, unknown>;
-  set?: Record<string, unknown>;
-  clear?: Record<string, unknown>;
-  /** Where a clip sits in its sequence's storyline, or the clip a transition leaves. */
-  placement?: {kind: 'storyline'; at: 'start' | 'end'; sequence?: TimelineReference} | {kind: 'storyline'; after: TimelineReference}
-    | {kind: 'storyline'; before: TimelineReference} | {outgoing: TimelineReference};
-  [field: string]: unknown;
+interface WindowUs {startUs?: number; endUs?: number}
+interface Page {offset?: number; limit?: number}
+interface LibraryQuery extends Page {
+  search?: string; kind?: 'video' | 'audio' | 'image'; rejected?: 'hide' | 'show' | 'only';
+  sort?: 'name' | 'imported' | 'captured' | 'duration' | 'size' | 'type'; direction?: 'asc' | 'desc';
 }
-
-/** A write of a timeline: the version it was authored on and its changes, committed whole or not at all. */
-export interface TimelineWrite {
-  base: {projectId: string; documentVersion: number};
-  changes: TimelineChange[];
-  /** What the write is for, which Cassette's history shows as the step's label. */
-  reason?: string;
-}
-
-type Json = Record<string, any>;
-
+interface Matches extends Page {text: string; regex?: boolean; caseSensitive?: boolean; mediaFileIds?: string[]}
 export interface CassetteProject {
   projectId: string;
-  /** Any operation by name, for one this package names no method for. */
-  call(name: string, call?: {values?: string[]; options?: Record<string, string | number | boolean | undefined>; input?: unknown}): Promise<Json>;
   timeline: {
-    read(): Promise<{document: Json; meta: {version: number; historyCursorSequence: number}}>;
-    history(): Promise<Json>;
-    write(write: TimelineWrite, options?: {writeId?: string}): Promise<Json>;
-    check(write: TimelineWrite): Promise<Json>;
-    /** The kinds of entity a write changes, or the changes of one kind as a JSON Schema. */
-    schema(kind?: {entity?: string; type?: string}): Promise<Json>;
-    range(range: {startFrame: number; endFrame: number; sequence?: string}): Promise<Json>;
-    frame(at: {frame: number; sequence?: string}): Promise<Json>;
-    occurrences(mediaId: string, stretch?: {startUs?: number; endUs?: number}): Promise<Json>;
-    changes(between: {from: number; to?: number}): Promise<Json>;
-    frames(request: {frames: number[]; width?: number; sequenceId?: string}): Promise<{status: string; frames?: Array<{frame: number; file: string}>} & Json>;
+    read(): Promise<Results['timeline.read']>;
+    history(): Promise<Results['timeline.history']>;
+    schema(): Promise<Results['timeline.schema']>;
+    edit(input: {revision: number; label?: string; writeId?: string}): EditBatch;
+    check(input: EditRequest): Promise<Results['timeline.check']>;
+    write(input: EditRequest, options?: {writeId?: string}): Promise<Results['timeline.write']>;
+    range(input: {startFrame: number; endFrame: number; sequence?: string}): Promise<Results['timeline.range']>;
+    frame(input: {frame: number; sequence?: string}): Promise<Results['timeline.frame']>;
+    frames(input: {frames: number[]; sequenceId?: string; width?: number}): Promise<Results['timeline.frames']>;
+    occurrences(mediaId: string, window?: WindowUs): Promise<Results['timeline.occurrences']>;
+    changes(input: {from: number; to?: number}): Promise<Results['timeline.changes']>;
   };
   media: {
-    list(options?: {kind?: 'video' | 'audio' | 'image'; search?: string; rejected?: 'hide' | 'show' | 'only'; sort?: string; direction?: 'asc' | 'desc';
-      offset?: number; limit?: number}): Promise<Json>;
-    import(files: string[]): Promise<{files: Array<{path: string; mediaFileId?: string; refused?: string}>}>;
-    transcript(mediaId: string, stretch?: {startUs?: number; endUs?: number}): Promise<Json>;
-    matches(query: {text: string; regex?: boolean; caseSensitive?: boolean; records?: 'utterance' | 'card'; mediaFileIds?: string[]; limit?: number}): Promise<Json>;
-    search(query: {query: string; limit?: number}): Promise<Json>;
+    list(options?: LibraryQuery): Promise<Results['media.list']>;
+    pages(options?: LibraryQuery): AsyncIterable<Results['media.list']>;
+    import(files: string[]): Promise<Results['media.import']>;
+    transcript(id: string, options?: WindowUs & Page): Promise<Results['media.transcript']>;
+    transcripts(id: string, options?: WindowUs & Page): AsyncIterable<Results['media.transcript']>;
+    matches(query: Matches): Promise<Results['media.matches']>;
+    matchPages(query: Matches): AsyncIterable<Results['media.matches']>;
+    search(query: {query: string; limit?: number}): Promise<Results['media.search']>;
   };
   export: {
-    start(request?: Json): Promise<Json>;
-    status(jobId: string): Promise<Json>;
-    cancel(jobId: string): Promise<Json>;
+    start(request?: {revision?: number; fileName?: string; sequenceId?: string; range?: {startFrame: number; endFrame: number};
+      output?: Record<string, unknown>; settings?: Record<string, unknown>; sidecars?: string[];
+      omitRoles?: string[]; force?: boolean}): Promise<Results['export.start']>;
+    status(jobId: string): Promise<Results['export.status']>;
+    cancel(jobId: string): Promise<Results['export.cancel']>;
   };
 }
-
 export class Cassette {
-  static connect(options?: {command?: string}): Promise<Cassette>;
+  private constructor();
+  static connect(options?: {command?: string; signal?: AbortSignal; timeoutMs?: number}): Promise<Cassette>;
   readonly operations: CassetteOperation[];
   projects: {
-    list(): Promise<Array<{projectId: string; title: string; folder: string; modifiedAt: string}>>;
-    create(options?: {title?: string}): Promise<{projectId: string; title: string; folder: string}>;
+    list(): Promise<Results['projects.list']['projects']>;
+    choose(options?: {permissions?: ProjectPermission[]}): Promise<CassetteProject & Results['projects.choose']>;
+    create(options?: {title?: string; permissions?: ProjectPermission[]}): Promise<CassetteProject & Results['projects.create']>;
   };
-  run(words: string[], input?: unknown): Promise<Json>;
   project(projectId: string): CassetteProject;
 }
