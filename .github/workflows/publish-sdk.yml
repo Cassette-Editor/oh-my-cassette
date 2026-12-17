@@ -23,7 +23,7 @@ jobs:
       - run: npm test
       - run: npx --yes --package typescript@7.0.2 tsc --strict --noEmit --module nodenext --target es2022 scripts/usage.mts
       - run: node scripts/pack.mjs
-      - run: npm publish --dry-run --ignore-scripts --access public
+      - run: npx --yes npm@11.19.1 publish --dry-run --ignore-scripts --access public
 
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/sdk-v')
@@ -40,4 +40,4 @@ jobs:
           persist-credentials: false
       - name: Publish with npm trusted publishing
         working-directory: sdk
-        run: npm publish --ignore-scripts --access public
+        run: npx --yes npm@11.19.1 publish --ignore-scripts --access public
